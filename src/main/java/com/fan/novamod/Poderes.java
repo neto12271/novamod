@@ -1,6 +1,7 @@
 package com.fan.novamod;
 
 import net.minecraft.core.particles.*;
+import software.bernie.geckolib.animatable.GeoItem;
 import net.minecraftforge.network.PacketDistributor;
 import org.joml.Vector3f;
 import net.minecraft.nbt.CompoundTag;
@@ -110,7 +111,20 @@ public class Poderes {
         }
     }
 
+    // ids: 0 rajada, 1 escudo, 2 cura, 3 mente, 5 canhão, 6 sobrecarga, 7 investida, 8 supernova
+    static final String[] ANIM = {"rajada", "escudo", "cura", "mente", null, "carga", "sobrecarga", "investida", "carga"};
+
     public static void usar(ServerPlayer p, int id) {
+        if (id < 0 || id >= ANIM.length) return;
+        long antes = p.getPersistentData().getLong("novaEspera" + id);
+        executar(p, id);
+        if (ANIM[id] == null || p.getPersistentData().getLong("novaEspera" + id) == antes) return;
+        for (var peca : p.getArmorSlots())
+            if (peca.getItem() instanceof Armadura traje)
+                traje.triggerAnim(p, GeoItem.getOrAssignId(peca, p.serverLevel()), "acao", ANIM[id]);
+    }
+
+    static void executar(ServerPlayer p, int id) {
         if (!nova(p)) return;
         p.getPersistentData().putInt("novaMaos", 20);
         CompoundTag d = p.getPersistentData();

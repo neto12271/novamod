@@ -6,3 +6,10 @@ modId="novamod"
 version="1.0.0"
 displayName="Nova (Richard Rider)"
 description="Poderes do Nova ao usar o capacete."
+
+[[dependencies.novamod]]
+modId="geckolib"
+mandatory=true
+versionRange="[4.4,)"
+ordering="NONE"
+side="BOTH"
