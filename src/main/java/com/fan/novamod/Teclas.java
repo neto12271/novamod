@@ -14,7 +14,8 @@ public class Teclas {
         tecla("cura", InputConstants.KEY_H), tecla("mente", InputConstants.KEY_V),
         tecla("visao", InputConstants.KEY_B),
         tecla("canhao", InputConstants.KEY_X), tecla("sobrecarga", InputConstants.KEY_N),
-        tecla("investida", InputConstants.KEY_C)
+        tecla("investida", InputConstants.KEY_C),
+        tecla("supernova", InputConstants.KEY_M)
     };
 
     static final KeyMapping ZOOM = tecla("zoom", InputConstants.KEY_Z);

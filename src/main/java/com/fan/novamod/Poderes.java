@@ -90,8 +90,8 @@ public class Poderes {
             particulas(p, OURO, p.position(), p.isSprinting() ? 4 : 2, 0.15);
         continuas(p, d, turbo);
         if (p.tickCount % 4 == 0) {
-            int[] espera = new int[8];
-            for (int i = 0; i < 8; i++)
+            int[] espera = new int[9];
+            for (int i = 0; i < 9; i++)
                 espera[i] = (int) Math.max(0, d.getLong("novaEspera" + i) - p.level().getGameTime());
             Rede.CANAL.send(PacketDistributor.PLAYER.with(() -> p), new Rede.Estado(energia, espera));
         }
@@ -122,6 +122,12 @@ public class Poderes {
             boolean ligar = !d.getBoolean("novaVisao");
             d.putBoolean("novaVisao", ligar);
             if (!ligar) p.removeEffect(MobEffects.NIGHT_VISION);
+        } else if (id == 8) { // supernova
+            if (d.getInt("novaEnergia") < 800) { gastar(p, 800); return; }
+            if (!Efeitos.supernova(p)) return;
+            gastar(p, 800);
+            d.putLong(chave, agora + 600);
+            som(p, SoundEvents.BEACON_ACTIVATE);
         } else if (id == 5) { // canhão: carrega 1,5 s e dispara
             if (!gastar(p, 500)) return;
             d.putInt("novaCarga", 30);

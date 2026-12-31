@@ -16,7 +16,21 @@ public class Rede {
     public static int energia;
     public static int[] espera = new int[8];
 
+    public record Super(double x, double y, double z) {}
+    public static double[] superPos;
+    public static long superInicio;
+
     public static void registrar() {
+        CANAL.registerMessage(2, Super.class,
+            (m, b) -> { b.writeDouble(m.x()); b.writeDouble(m.y()); b.writeDouble(m.z()); },
+            b -> new Super(b.readDouble(), b.readDouble(), b.readDouble()),
+            (m, ctx) -> {
+                ctx.get().enqueueWork(() -> {
+                    superPos = new double[]{m.x(), m.y(), m.z()};
+                    superInicio = System.currentTimeMillis();
+                });
+                ctx.get().setPacketHandled(true);
+            });
         CANAL.registerMessage(1, Estado.class,
             (msg, buf) -> { buf.writeInt(msg.energia()); buf.writeVarIntArray(msg.espera()); },
             buf -> new Estado(buf.readInt(), buf.readVarIntArray()),

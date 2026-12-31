@@ -22,6 +22,20 @@ public class Efeitos {
     }
     static final List<Salva> ATIVAS = new ArrayList<>();
 
+    static Salva queda;
+
+    static boolean supernova(ServerPlayer p) {
+        if (queda != null) return false;
+        Vec3 q = p.pick(40, 1, false).getLocation();
+        var bloco = net.minecraft.core.BlockPos.containing(q.x, q.y + 0.1, q.z);
+        for (int i = 0; i < 30 && p.level().getBlockState(bloco.below()).isAir(); i++) bloco = bloco.below();
+        queda = new Salva();
+        queda.dono = p; queda.mundo = p.serverLevel(); queda.alvo = new Vec3(q.x, bloco.getY() + 0.05, q.z);
+        var msg = new Rede.Super(queda.alvo.x, queda.alvo.y, queda.alvo.z);
+        Rede.CANAL.send(net.minecraftforge.network.PacketDistributor.DIMENSION.with(p.level()::dimension), msg);
+        return true;
+    }
+
     static void salva(ServerPlayer p, Vec3 alvo) {
         Salva s = new Salva();
         s.dono = p; s.mundo = p.serverLevel(); s.alvo = alvo;
@@ -45,6 +59,16 @@ public class Efeitos {
     @SubscribeEvent
     public static void tick(TickEvent.ServerTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
+        if (queda != null && ++queda.t >= 50) { // impacto aos 2,5 s
+            Salva s = queda;
+            queda = null;
+            estouro(s.mundo, s.alvo.add(0, 1, 0));
+            for (LivingEntity v : s.mundo.getEntitiesOfClass(LivingEntity.class,
+                    new AABB(s.alvo, s.alvo).inflate(8), x -> x != s.dono))
+                v.hurt(s.dono.damageSources().playerAttack(s.dono), 50);
+            s.mundo.playSound(null, net.minecraft.core.BlockPos.containing(s.alvo),
+                net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE, net.minecraft.sounds.SoundSource.PLAYERS, 4, 0.6f);
+        }
         for (Iterator<Salva> it = ATIVAS.iterator(); it.hasNext(); ) {
             Salva s = it.next();
             s.t++;
