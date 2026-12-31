@@ -1,6 +1,8 @@
 package com.fan.novamod;
 
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.*;
+import net.minecraftforge.network.PacketDistributor;
+import org.joml.Vector3f;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -76,7 +78,23 @@ public class Poderes {
                 efeito(v, MobEffects.GLOWING, 15, 0);
         }
 
-        float vel = energia < 100 ? 0.03f : p.isSprinting() ? 0.25f : 0.08f;
+        boolean turbo = d.getLong("novaSobrecarga") > p.level().getGameTime();
+        float meta = energia < 100 ? 0.03f : p.isSprinting() ? (turbo ? 0.4f : 0.25f) : 0.08f;
+        float atual = a.getFlyingSpeed();
+        float vel = meta > atual ? Math.min(meta, atual + 0.004f) : meta;
+        if (a.flying && vel == meta && meta >= 0.25f && atual < meta) {
+            particulas(p, ParticleTypes.FLASH, p.position(), 1, 0);
+            som(p, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST);
+        }
+        if (a.flying && p.tickCount % 2 == 0)
+            particulas(p, OURO, p.position(), p.isSprinting() ? 8 : 3, 0.15);
+        continuas(p, d, turbo);
+        if (p.tickCount % 4 == 0) {
+            int[] espera = new int[8];
+            for (int i = 0; i < 8; i++)
+                espera[i] = (int) Math.max(0, d.getLong("novaEspera" + i) - p.level().getGameTime());
+            Rede.CANAL.send(PacketDistributor.PLAYER.with(() -> p), new Rede.Estado(energia, espera));
+        }
         if (!a.mayfly || a.getFlyingSpeed() != vel) {
             a.mayfly = true;
             a.setFlyingSpeed(vel);
@@ -85,11 +103,10 @@ public class Poderes {
         d.putBoolean("novaVoo", true);
 
         if (p.tickCount % 10 == 0) {
-            efeito(p, MobEffects.DAMAGE_BOOST, 30, energia < 100 ? 0 : 3);
+            efeito(p, MobEffects.DAMAGE_BOOST, 30, energia < 100 ? 0 : turbo ? 5 : 3);
             efeito(p, MobEffects.MOVEMENT_SPEED, 30, 2);
             efeito(p, MobEffects.DAMAGE_RESISTANCE, 30, 1);
             efeito(p, MobEffects.WATER_BREATHING, 30, 0);
-            p.displayClientMessage(Component.literal("§eForça Nova: " + energia + "/" + MAX), true);
         }
     }
 
@@ -104,6 +121,24 @@ public class Poderes {
             boolean ligar = !d.getBoolean("novaVisao");
             d.putBoolean("novaVisao", ligar);
             if (!ligar) p.removeEffect(MobEffects.NIGHT_VISION);
+        } else if (id == 5) { // canhão: carrega 1,5 s e dispara
+            if (!gastar(p, 500)) return;
+            d.putInt("novaCarga", 30);
+            d.putLong(chave, agora + 400);
+            som(p, SoundEvents.BEACON_ACTIVATE);
+        } else if (id == 6) { // sobrecarga: 10 s
+            if (!gastar(p, 400)) return;
+            d.putLong("novaSobrecarga", agora + 200);
+            d.putLong(chave, agora + 1200);
+            particulas(p, ParticleTypes.FLASH, p.position(), 1, 0);
+            som(p, SoundEvents.BEACON_POWER_SELECT);
+        } else if (id == 7) { // investida
+            if (!gastar(p, 150)) return;
+            p.setDeltaMovement(p.getLookAngle().scale(3));
+            p.hurtMarked = true;
+            d.putInt("novaInvestida", 10);
+            d.putLong(chave, agora + 100);
+            som(p, SoundEvents.FIREWORK_ROCKET_LAUNCH);
         } else if (id == 0) { // rajada; agachado = carregada
             boolean forte = p.isShiftKeyDown();
             if (!gastar(p, forte ? 250 : 60)) return;
@@ -117,14 +152,70 @@ public class Poderes {
         } else if (id == 2) { // cura
             if (p.getHealth() >= p.getMaxHealth() || !gastar(p, 200)) return;
             p.heal(10);
+            for (int i = 0; i < 40; i++)
+                particulas(p, ParticleTypes.HAPPY_VILLAGER, p.position().add(Math.cos(i * 0.5), i * 0.05, Math.sin(i * 0.5)), 1, 0);
             d.putLong(chave, agora + 200);
         } else if (id == 3) { // Mente Mundial
             if (!gastar(p, 100)) return;
             for (Monster m : p.level().getEntitiesOfClass(Monster.class, p.getBoundingBox().inflate(40)))
                 efeito(m, MobEffects.GLOWING, 200, 0);
             efeito(p, MobEffects.NIGHT_VISION, 400, 0);
+            for (int i = 0; i < 120; i++)
+                particulas(p, ParticleTypes.ELECTRIC_SPARK, p.position().add(Math.cos(i * 0.052) * 6, 1, Math.sin(i * 0.052) * 6), 1, 0);
             d.putLong(chave, agora + 200);
         }
+    }
+
+    static final DustParticleOptions OURO = new DustParticleOptions(new Vector3f(1f, 0.8f, 0.1f), 1.2f);
+
+    static void particulas(ServerPlayer p, ParticleOptions tipo, Vec3 q, int n, double esp) {
+        p.serverLevel().sendParticles(tipo, q.x, q.y, q.z, n, esp, esp, esp, 0);
+    }
+
+    static void som(ServerPlayer p, SoundEvent s) {
+        p.level().playSound(null, p.blockPosition(), s, SoundSource.PLAYERS, 1, 1);
+    }
+
+    static void continuas(ServerPlayer p, CompoundTag d, boolean turbo) {
+        Vec3 centro = p.position().add(0, 1, 0);
+        if (turbo && p.tickCount % 3 == 0) particulas(p, ParticleTypes.ELECTRIC_SPARK, centro, 6, 0.5);
+
+        // esfera do campo de força (10 s de 30 s de recarga)
+        if (d.getLong("novaEspera1") - p.level().getGameTime() > 400 && p.tickCount % 5 == 0)
+            for (int i = 0; i < 60; i++) {
+                double y = 1 - 2 * (i + 0.5) / 60, r = Math.sqrt(1 - y * y), ang = i * 2.4 + p.tickCount * 0.05;
+                particulas(p, OURO, centro.add(Math.cos(ang) * r * 1.6, y * 1.6, Math.sin(ang) * r * 1.6), 1, 0);
+            }
+
+        int carga = d.getInt("novaCarga");
+        if (carga > 0) {
+            d.putInt("novaCarga", carga - 1);
+            particulas(p, ParticleTypes.END_ROD, centro.add(p.getLookAngle()), 4, carga * 0.02);
+            if (carga == 1) canhao(p);
+        }
+
+        int inv = d.getInt("novaInvestida");
+        if (inv > 0) {
+            d.putInt("novaInvestida", inv - 1);
+            particulas(p, OURO, centro, 20, 0.4);
+            for (LivingEntity v : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(1.5), x -> x != p))
+                v.hurt(p.damageSources().playerAttack(p), 16);
+        }
+    }
+
+    static void canhao(ServerPlayer p) {
+        Vec3 ini = p.getEyePosition();
+        Vec3 fim = p.pick(64, 1, false).getLocation();
+        EntityHitResult alvo = ProjectileUtil.getEntityHitResult(p, ini, fim,
+            new AABB(ini, fim).inflate(1),
+            x -> x instanceof LivingEntity && x.isAlive() && !x.isSpectator(), 64 * 64);
+        if (alvo != null) fim = alvo.getEntity().getBoundingBox().getCenter();
+        Vec3 passo = fim.subtract(ini);
+        for (double t = 2; t < passo.length(); t += 0.4)
+            particulas(p, ParticleTypes.END_ROD, ini.add(passo.normalize().scale(t)), 6, 0.25);
+        if (alvo != null) alvo.getEntity().hurt(p.damageSources().playerAttack(p), 60);
+        p.level().explode(p, fim.x, fim.y, fim.z, 7, Level.ExplosionInteraction.NONE);
+        som(p, SoundEvents.GENERIC_EXPLODE);
     }
 
     static void rajada(ServerPlayer p, boolean forte) {

@@ -12,7 +12,9 @@ public class Teclas {
     static final KeyMapping[] T = {
         tecla("rajada", InputConstants.KEY_R), tecla("escudo", InputConstants.KEY_G),
         tecla("cura", InputConstants.KEY_H), tecla("mente", InputConstants.KEY_V),
-        tecla("visao", InputConstants.KEY_B)
+        tecla("visao", InputConstants.KEY_B),
+        tecla("canhao", InputConstants.KEY_X), tecla("sobrecarga", InputConstants.KEY_N),
+        tecla("investida", InputConstants.KEY_C)
     };
 
     static final KeyMapping ZOOM = tecla("zoom", InputConstants.KEY_Z);

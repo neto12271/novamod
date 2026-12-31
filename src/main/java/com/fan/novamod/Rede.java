@@ -11,7 +11,19 @@ public class Rede {
 
     public record Poder(int id) {}
 
+    public record Estado(int energia, int[] espera) {}
+    // última informação recebida pelo cliente
+    public static int energia;
+    public static int[] espera = new int[8];
+
     public static void registrar() {
+        CANAL.registerMessage(1, Estado.class,
+            (msg, buf) -> { buf.writeInt(msg.energia()); buf.writeVarIntArray(msg.espera()); },
+            buf -> new Estado(buf.readInt(), buf.readVarIntArray()),
+            (msg, ctx) -> {
+                ctx.get().enqueueWork(() -> { energia = msg.energia(); espera = msg.espera(); });
+                ctx.get().setPacketHandled(true);
+            });
         CANAL.registerMessage(0, Poder.class,
             (msg, buf) -> buf.writeInt(msg.id()),
             buf -> new Poder(buf.readInt()),
