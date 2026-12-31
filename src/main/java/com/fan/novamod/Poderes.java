@@ -72,10 +72,10 @@ public class Poderes {
                         || peca.is(NovaMod.BOTAS.get())) && peca.isDamaged())
                     peca.setDamageValue(peca.getDamageValue() - 1);
 
-        if (d.getBoolean("novaVisao") && p.tickCount % 10 == 0) { // noturna + térmica
+        if (d.getBoolean("novaVisao") && p.tickCount % 40 == 0) { // noturna + térmica
             efeito(p, MobEffects.NIGHT_VISION, 300, 0);
-            for (LivingEntity v : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(32), x -> x != p))
-                efeito(v, MobEffects.GLOWING, 15, 0);
+            for (LivingEntity v : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(32), x -> x != p).stream().limit(20).toList())
+                efeito(v, MobEffects.GLOWING, 45, 0);
         }
 
         boolean turbo = d.getLong("novaSobrecarga") > p.level().getGameTime();
@@ -87,7 +87,7 @@ public class Poderes {
             som(p, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST);
         }
         if (a.flying && p.tickCount % 2 == 0)
-            particulas(p, OURO, p.position(), p.isSprinting() ? 8 : 3, 0.15);
+            particulas(p, OURO, p.position(), p.isSprinting() ? 4 : 2, 0.15);
         continuas(p, d, turbo);
         if (p.tickCount % 4 == 0) {
             int[] espera = new int[8];
@@ -112,6 +112,7 @@ public class Poderes {
 
     public static void usar(ServerPlayer p, int id) {
         if (!nova(p)) return;
+        p.getPersistentData().putInt("novaMaos", 20);
         CompoundTag d = p.getPersistentData();
         long agora = p.level().getGameTime();
         String chave = "novaEspera" + id;
@@ -182,10 +183,21 @@ public class Poderes {
 
         // esfera do campo de força (10 s de 30 s de recarga)
         if (d.getLong("novaEspera1") - p.level().getGameTime() > 400 && p.tickCount % 5 == 0)
-            for (int i = 0; i < 60; i++) {
-                double y = 1 - 2 * (i + 0.5) / 60, r = Math.sqrt(1 - y * y), ang = i * 2.4 + p.tickCount * 0.05;
+            for (int i = 0; i < 30; i++) {
+                double y = 1 - 2 * (i + 0.5) / 30, r = Math.sqrt(1 - y * y), ang = i * 2.4 + p.tickCount * 0.05;
                 particulas(p, OURO, centro.add(Math.cos(ang) * r * 1.6, y * 1.6, Math.sin(ang) * r * 1.6), 1, 0);
             }
+
+        int maos = d.getInt("novaMaos");
+        if (maos > 0 || turbo) {
+            d.putInt("novaMaos", Math.max(0, maos - 1));
+            if (p.tickCount % 2 == 0) {
+                double giro = Math.toRadians(p.yBodyRot);
+                Vec3 lado = new Vec3(-Math.cos(giro), 0, -Math.sin(giro)).scale(0.45);
+                for (Vec3 mao : new Vec3[]{lado, lado.reverse()})
+                    particulas(p, ParticleTypes.SOUL_FIRE_FLAME, p.position().add(0, 0.8, 0).add(mao), 2, 0.07);
+            }
+        }
 
         int carga = d.getInt("novaCarga");
         if (carga > 0) {
@@ -211,10 +223,10 @@ public class Poderes {
             x -> x instanceof LivingEntity && x.isAlive() && !x.isSpectator(), 64 * 64);
         if (alvo != null) fim = alvo.getEntity().getBoundingBox().getCenter();
         Vec3 passo = fim.subtract(ini);
-        for (double t = 2; t < passo.length(); t += 0.4)
-            particulas(p, ParticleTypes.END_ROD, ini.add(passo.normalize().scale(t)), 6, 0.25);
+        for (double t = 2; t < passo.length(); t += 1.0)
+            particulas(p, ParticleTypes.END_ROD, ini.add(passo.normalize().scale(t)), 3, 0.25);
         if (alvo != null) alvo.getEntity().hurt(p.damageSources().playerAttack(p), 60);
-        p.level().explode(p, fim.x, fim.y, fim.z, 7, Level.ExplosionInteraction.NONE);
+        p.level().explode(p, fim.x, fim.y, fim.z, 5, Level.ExplosionInteraction.NONE);
         som(p, SoundEvents.GENERIC_EXPLODE);
     }
 
@@ -231,6 +243,8 @@ public class Poderes {
             Vec3 q = ini.add(passo.normalize().scale(t));
             p.serverLevel().sendParticles(ParticleTypes.END_ROD, q.x, q.y - 0.2, q.z, 1, 0, 0, 0, 0);
         }
+        particulas(p, ParticleTypes.FLASH, fim, 1, 0);
+        particulas(p, ParticleTypes.ELECTRIC_SPARK, fim, 12, 0.3);
         if (alvo != null) alvo.getEntity().hurt(p.damageSources().playerAttack(p), forte ? 30 : 12);
         if (forte) p.level().explode(p, fim.x, fim.y, fim.z, 4, Level.ExplosionInteraction.NONE);
         p.level().playSound(null, p.blockPosition(), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 1, 1);
