@@ -1,0 +1,26 @@
+package com.fan.novamod;
+
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+public class Rede {
+    public static final SimpleChannel CANAL = NetworkRegistry.newSimpleChannel(
+        new ResourceLocation(NovaMod.ID, "main"), () -> "1", "1"::equals, "1"::equals);
+
+    public record Poder(int id) {}
+
+    public static void registrar() {
+        CANAL.registerMessage(0, Poder.class,
+            (msg, buf) -> buf.writeInt(msg.id()),
+            buf -> new Poder(buf.readInt()),
+            (msg, ctx) -> {
+                ctx.get().enqueueWork(() -> {
+                    ServerPlayer p = ctx.get().getSender();
+                    if (p != null) Poderes.usar(p, msg.id());
+                });
+                ctx.get().setPacketHandled(true);
+            });
+    }
+}
