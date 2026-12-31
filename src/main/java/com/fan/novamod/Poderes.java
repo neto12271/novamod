@@ -133,6 +133,7 @@ public class Poderes {
             d.putLong(chave, agora + 1200);
             particulas(p, ParticleTypes.FLASH, p.position(), 1, 0);
             som(p, SoundEvents.BEACON_POWER_SELECT);
+            Efeitos.estouro(p.serverLevel(), p.position().add(0, 0.5, 0));
         } else if (id == 7) { // investida
             if (!gastar(p, 150)) return;
             p.setDeltaMovement(p.getLookAngle().scale(3));
@@ -179,7 +180,7 @@ public class Poderes {
 
     static void continuas(ServerPlayer p, CompoundTag d, boolean turbo) {
         Vec3 centro = p.position().add(0, 1, 0);
-        if (turbo && p.tickCount % 3 == 0) particulas(p, ParticleTypes.ELECTRIC_SPARK, centro, 6, 0.5);
+        if (turbo) Efeitos.arco(p, p.tickCount);
 
         // esfera do campo de força (10 s de 30 s de recarga)
         if (d.getLong("novaEspera1") - p.level().getGameTime() > 400 && p.tickCount % 5 == 0)
@@ -237,6 +238,8 @@ public class Poderes {
             new AABB(ini, fim).inflate(1),
             x -> x instanceof LivingEntity && x.isAlive() && !x.isSpectator(), 48 * 48);
         if (alvo != null) fim = alvo.getEntity().getBoundingBox().getCenter();
+
+        if (forte) { Efeitos.salva(p, fim); som(p, SoundEvents.FIREWORK_ROCKET_LAUNCH); return; }
 
         Vec3 passo = fim.subtract(ini);
         for (double t = 1; t < passo.length(); t += 0.5) {
